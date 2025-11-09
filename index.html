@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Rezeptkartei</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ffffff">
+  <style>
+    body{
+      font-family:system-ui,-apple-system,Segoe UI,Roboto;
+      background:#f8fafc;
+      max-width:980px;
+      margin:0 auto;
+      padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-right));
+      color:#111;
+      box-sizing:border-box;
+    }
+    header{
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      margin-bottom:8px;
+    }
+    h1{font-size:1.6em;margin:0;padding:0;flex:1 1 auto;}
+    .header-right{
+      display:flex;
+      flex-wrap:wrap;
+      gap:6px;
+      justify-content:flex-end;
+      flex:1 1 auto;
+    }
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:12px}
+    @media(max-width:800px){.grid{grid-template-columns:1fr}}
+    .card{border:1px solid #ddd;padding:10px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
+    input,textarea{width:100%;box-sizing:border-box;padding:6px;margin:6px 0;border:1px solid #ccc;border-radius:6px}
+    button{
+      padding:8px 10px;
+      border-radius:6px;
+      border:none;
+      background:#2563eb;
+      color:#fff;
+      cursor:pointer;
+      font-size:14px;
+      flex-shrink:0;
+    }
+    button.secondary{background:#6b7280}
+    button.warn{background:#dc2626}
+    .list-item{border-bottom:1px solid #eee;padding:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+    .muted{color:#666;font-size:13px}
+    .small{font-size:13px;color:#555}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:1000}
+    .modal{background:white;padding:16px;border-radius:10px;max-width:720px;max-height:80vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,0.2)}
+    .modal h2{margin-top:0}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍽️ Rezeptkartei</h1>
+    <div class="header-right">
+      <button id="helpBtn" class="secondary">ℹ️ Hilfe</button>
+      <button id="btnExport">Export</button>
+      <button id="btnImport">Import</button>
+      <button id="btnReset" class="warn">🧹 Reset</button>
+    </div>
+  </header>
+
+  <section class="grid" aria-live="polite">
+    <div>
+      <div class="card">
+        <h3>Suche / Filter</h3>
+        <input id="search" placeholder="Suche nach Name oder Zutat" />
+        <input id="tagFilter" placeholder="Filter nach Tags (Komma-getrennt)" />
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <button id="btnRandom">🎲 Zufallsrezept</button>
+          <label class="small">Sperrdauer 
+            <input id="blockDays" type="number" min="0" value="7" style="width:60px;border-radius:6px;padding:4px;margin-left:4px"/> Tage
+          </label>
+        </div>
+        <div id="randomResult" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <h3>Rezepte</h3>
+        <div id="list" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="card">
+        <h3>Neues / Edit</h3>
+        <input id="name" placeholder="Name" />
+        <textarea id="ingredients" placeholder="Zutaten"></textarea>
+        <textarea id="instructions" placeholder="Zubereitung / Beschreibung"></textarea>
+        <input id="tags" placeholder="Tags (Komma-getrennt)" />
+        <div style="text-align:right">
+          <button id="btnSave">Speichern</button>
+          <button id="btnClear" class="secondary">Neu</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px">
+        <h3>Einstellungen</h3>
+        <div class="muted">Offline-PWA: Daten werden lokal gespeichert (Browser / App). Export/Import für Backup oder NAS.</div>
+      </div>
+    </aside>
+  </section>
+
+  <input type="file" id="fileInput" style="display:none" accept=".json" />
+
+  <div id="helpModal" style="display:none">
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal" role="dialog">
+        <h2>Hilfe — Offline-App</h2>
+        <p>Diese App läuft komplett offline. Rezepte werden im Browser gespeichert.</p>
+        <ul>
+          <li><strong>Export / Import:</strong> Rezepte sichern oder auf andere Geräte übertragen (JSON-Datei).</li>
+          <li><strong>Zufallsrezept:</strong> Wählt zufällig ein Rezept, das nicht in den letzten X Tagen genutzt wurde.</li>
+          <li><strong>Als verwendet markieren:</strong> Schließt Rezept für X Tage von Zufall aus.</li>
+          <li><strong>Reset:</strong> Löscht alle Rezepte (nicht rückgängig!).</li>
+        </ul>
+        <p><strong>iPhone/iPad:</strong> Über „Teilen → Zum Home-Bildschirm hinzufügen“ installieren. Danach funktioniert alles offline.</p>
+        <div style="text-align:right"><button id="closeHelp">Schließen</button></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// identisches JS wie zuvor – kein Layoutänderungsbedarf
+const STORAGE_KEY='rezeptePWA';const qs=id=>document.getElementById(id);
+let recipes=[],editingId=null;
+const today=()=>new Date().toISOString().slice(0,10);
+const save=()=>localStorage.setItem(STORAGE_KEY,JSON.stringify(recipes,null,2));
+const load=()=>{try{recipes=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]')}catch(e){recipes=[]}};
+const nextId=()=>recipes.length?Math.max(...recipes.map(r=>r.id||0))+1:1;
+const render=()=>{const l=qs('list');l.innerHTML='';const q=qs('search').value.toLowerCase();const tags=qs('tagFilter').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);const f=recipes.filter(r=>{if(q&&!`${r.name} ${r.ingredients} ${r.instructions}`.toLowerCase().includes(q))return false;if(tags.length&&!tags.every(t=>(r.tags||[]).map(x=>x.toLowerCase()).includes(t)))return false;return true});if(!f.length){l.innerHTML='<div class="muted">Keine Rezepte</div>';return}f.forEach(r=>{const e=document.createElement('div');e.className='list-item';e.innerHTML=`<div><strong>${r.name}</strong><div class="muted">${(r.tags||[]).join(', ')}</div></div><div><button onclick="openR(${r.id})">Öffnen</button><button onclick="editR(${r.id})">Edit</button><button onclick="delR(${r.id})">Löschen</button></div>`;l.appendChild(e)})};
+function addOrEdit(r){const n=qs('name').value.trim();if(!n)return alert('Name fehlt');const o={id:r?r.id:nextId(),name:n,ingredients:qs('ingredients').value,instructions:qs('instructions').value,tags:qs('tags').value.split(',').map(x=>x.trim()).filter(Boolean),lastUsed:r?r.lastUsed:null};if(r){const i=recipes.findIndex(x=>x.id===r.id);recipes[i]=o}else recipes.push(o);save();clearF();render();}
+function openR(id){const r=recipes.find(x=>x.id===id);if(!r)return;qs('randomResult').innerHTML=`<h3>${r.name}</h3><p><strong>Zutaten:</strong><br>${r.ingredients.replace(/\n/g,'<br>')}</p><p><strong>Zubereitung:</strong><br>${r.instructions.replace(/\n/g,'<br>')}</p><p><button id='usedBtn'>Als verwendet markieren</button></p>`;qs('usedBtn').onclick=()=>{r.lastUsed=today();save();render();qs('randomResult').innerHTML='<div class="muted">Als verwendet markiert</div>';}}
+function editR(id){const r=recipes.find(x=>x.id===id);editingId=id;qs('name').value=r.name;qs('ingredients').value=r.ingredients;qs('instructions').value=r.instructions;qs('tags').value=(r.tags||[]).join(',');}
+function delR(id){if(!confirm('Löschen?'))return;recipes=recipes.filter(r=>r.id!==id);save();render();}
+function clearF(){editingId=null;qs('name').value='';qs('ingredients').value='';qs('instructions').value='';qs('tags').value='';}
+function randomR(){const days=+qs('blockDays').value||7;const now=new Date();const elig=recipes.filter(r=>!r.lastUsed||(now-new Date(r.lastUsed))/86400000>=days);if(!elig.length)return alert('Keine passenden Rezepte');const r=elig[Math.floor(Math.random()*elig.length)];openR(r.id);}
+qs('btnSave').onclick=()=>addOrEdit(editingId?recipes.find(r=>r.id===editingId):null);
+qs('btnClear').onclick=clearF;qs('btnRandom').onclick=randomR;qs('search').oninput=render;qs('tagFilter').oninput=render;
+qs('btnExport').onclick=()=>{const blob=new Blob([JSON.stringify(recipes,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='recipes.json';a.click();URL.revokeObjectURL(a.href);};
+qs('btnImport').onclick=()=>qs('fileInput').click();
+qs('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const data=JSON.parse(ev.target.result);if(Array.isArray(data)){const merge=confirm('OK = hinzufügen, Abbrechen = ersetzen');recipes=merge?[...recipes,...data]:data;save();render();}}catch{alert('Fehler beim Import')}};r.readAsText(f)};
+qs('btnReset').onclick=()=>{if(confirm('Alle Daten löschen?')){recipes=[];save();render();alert('Daten gelöscht')}};
+qs('helpBtn').onclick=()=>qs('helpModal').style.display='block';
+qs('closeHelp').onclick=()=>qs('helpModal').style.display='none';
+load();render();
+if('serviceWorker'in navigator){navigator.serviceWorker.register('service-worker.js');}
+</script>
+</body>
+</html>
